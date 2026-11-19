@@ -1,15 +1,15 @@
-coeffects.Coeffects
-component.Component
-component.ComponentError
-config.Config
-counters.Counters
-effect.Effect
-errors.DormouseError
-errors.LoudError
-errors.Message
-errors.MissingReport
-journal.Journal
-order.topo_order
-plan.Phase
-plan.Plan
-slot.Slot
+coeffects.Coeffects(requires: 'dict[str, str]' = <factory>, provides: 'dict[str, str]' = <factory>, exclusive: 'tuple[str, ...]' = ()) -> None
+component.Component(*args, **kwargs)
+component.ComponentError(what: 'str', escape: 'str | None' = None) -> 'None'
+config.Config() -> None
+counters.Counters(counts: 'Counter[str]' = <factory>, enabled: 'set[str]' = <factory>, required: 'dict[str, str]' = <factory>, _why: 'dict[str, str]' = <factory>) -> None
+effect.Effect(what: 'str', undo: 'Callable[[], None]') -> None
+errors.DormouseError(what: 'str', escape: 'str | None' = None) -> 'None'
+errors.LoudError(what: 'str', escape: 'str | None' = None) -> 'None'
+errors.Message(what: 'str', escape: 'str | None' = None, fatal: 'bool' = True) -> None
+errors.MissingReport(names: 'list[str]') -> 'None'
+journal.Journal(path: 'Path', records: 'list[dict[str, Any]]' = <factory>) -> None
+order.topo_order(comps: 'Iterable[Component]') -> 'list[Component]'
+plan.Phase(name: 'str', seconds: 'float', note: 'str' = '') -> None
+plan.Plan(phases: 'list[Phase]' = <factory>, warnings: 'list[str]' = <factory>) -> None
+slot.Slot(ctx: 'dict[str, str]' = <factory>, active: 'dict[str, Component]' = <factory>, effects: 'dict[str, list[Effect]]' = <factory>) -> None
