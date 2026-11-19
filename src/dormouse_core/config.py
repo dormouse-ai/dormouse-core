@@ -18,6 +18,8 @@ values. What those values mean belongs to the components that read them.
 from __future__ import annotations
 
 import tomllib
+import types
+import typing
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Any, get_type_hints
@@ -88,25 +90,41 @@ class Config:
 
 def _coerce(key: str, value: Any, declared: Any, source: str) -> Any:
     """Accept a value only if it already has the declared type."""
-    want = _expected(declared)
-    if want is None:
+    if _accepts(value, declared):
         return value
-    if isinstance(value, want):
-        if want is int and isinstance(value, bool):
-            raise LoudError(
-                f"{source}: {key} expects int, got bool", "write 0 or 1, not true/false"
-            )
-        return value
-    name = getattr(want, "__name__", str(want))
+    name = _type_name(declared)
     raise LoudError(
         f"{source}: {key} expects {name}, got {type(value).__name__}",
         f"write {key} as a {name} literal",
     )
 
 
-_SCALARS: dict[Any, type] = {t: t for t in (bool, int, float, str)}
+def _accepts(value: Any, declared: Any) -> bool:
+    """Check a value against a resolved annotation, not just the four scalars."""
+    if declared is Any:
+        return True
+    origin = typing.get_origin(declared)
+    if origin is typing.Literal:
+        return any(value == lit and type(value) is type(lit) for lit in typing.get_args(declared))
+    if origin in (typing.Union, types.UnionType):
+        return any(_accepts(value, arg) for arg in typing.get_args(declared))
+    if origin is not None:
+        return isinstance(value, origin)
+    if isinstance(declared, type):
+        if declared is int and isinstance(value, bool):
+            return False
+        return isinstance(value, declared)
+    return True  # unresolvable annotation: leave unchecked rather than guess
 
 
-def _expected(declared: Any) -> type | None:
-    """Return the runtime type a field accepts, or None when it is not checked."""
-    return _SCALARS.get(declared)
+def _type_name(declared: Any) -> str:
+    """Render an annotation in the refusal message."""
+    origin = typing.get_origin(declared)
+    if origin is typing.Literal:
+        return "one of " + repr(typing.get_args(declared))
+    if origin in (typing.Union, types.UnionType):
+        return " | ".join(_type_name(arg) for arg in typing.get_args(declared))
+    if declared is type(None):
+        return "None"
+    name = getattr(origin or declared, "__name__", None)
+    return name if name is not None else str(declared)

@@ -31,13 +31,34 @@ class Slot:
                 f"slot {comp.slot!r} already holds {self.active[comp.slot].name!r}",
                 f"deactivate it first, or use swap({comp.name!r})",
             )
-        gap = comp.coeffects().unsatisfied(self.ctx)
+        cf = comp.coeffects()
+        gap = cf.unsatisfied(self.ctx)
         if gap:
             raise ComponentError(
                 f"{comp.name!r} cannot activate: it {gap}",
                 "change the context or pick a component whose coeffects match",
             )
-        produced = comp.activate(self.ctx)
+        claimed = {
+            name: other.name
+            for other in self.active.values()
+            for name in other.coeffects().exclusive
+        }
+        clash = next((name for name in cf.exclusive if name in claimed), None)
+        if clash:
+            raise ComponentError(
+                f"{comp.name!r} and {claimed[clash]!r} both claim exclusive {clash!r}",
+                "deactivate one of them, or drop the overlapping exclusive claim",
+            )
+        before = dict(self.ctx)
+        try:
+            produced = comp.activate(self.ctx)
+        except Exception:
+            # A failed activate never returns its effects, so the only complete
+            # undo is the pre-activation snapshot. Restore in place: callers hold
+            # a reference to ctx and must see it bit for bit as it was.
+            self.ctx.clear()
+            self.ctx.update(before)
+            raise
         self.active[comp.slot] = comp
         self.effects[comp.slot] = list(produced)
 
