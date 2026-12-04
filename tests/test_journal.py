@@ -52,8 +52,9 @@ def test_a_swap_is_a_segment_with_a_step(tmp_path: Path) -> None:
 
 
 def test_a_corrupted_line_is_named_not_skipped(tmp_path: Path) -> None:
+    """Damage in the middle is corruption; only the tail may be a crash artifact."""
     path = tmp_path / "run.jsonl"
-    path.write_text('{"kind": "start"}\n{not json}\n')
+    path.write_text('{"kind": "start"}\n{not json}\n{"kind": "step", "step": 1}\n')
     with pytest.raises(LoudError) as e:
         Journal.open(path)
     assert "line 2" in str(e.value)
@@ -66,3 +67,20 @@ def test_summary_reports_the_state(tmp_path: Path) -> None:
     assert j.summary() == "running step=42 config=c.toml segments=0"
     j.write("end", step=42, reason="done")
     assert j.summary().startswith("ended")
+
+
+def test_a_truncated_last_line_is_a_crash_artifact(tmp_path: Path) -> None:
+    """A killed process leaves half a line; the intact records must still load."""
+    path = tmp_path / "run.jsonl"
+    path.write_text(
+        '{"kind": "start", "t": 1}\n{"kind": "step", "step": 3, "t": 2}\n{"kind": "step", "st'
+    )
+    journal = Journal.open(path)
+    assert [record["kind"] for record in journal.records] == ["start", "step"]
+
+
+def test_damage_in_the_middle_still_raises(tmp_path: Path) -> None:
+    path = tmp_path / "run.jsonl"
+    path.write_text('{"kind": "start", "t": 1}\nnot json\n{"kind": "step", "step": 2, "t": 3}\n')
+    with pytest.raises(LoudError, match="corrupted journal"):
+        Journal.open(path)
