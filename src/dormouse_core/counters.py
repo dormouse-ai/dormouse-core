@@ -13,6 +13,10 @@ The rule this module enforces, in code rather than in prose:
     end of a step. Enabling a mechanism and leaving its counter at zero is a
     hard error, not a warning.
 
+One counter proves one mechanism. Two mechanisms bound to the same counter hide
+whichever of them did not run (CSA and HCA shared `csa_fwd`), so a second
+binding is refused at `enable()` time, naming the mechanism that holds it.
+
 Usage:
 
     c = Counters()
@@ -31,7 +35,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 
-from .errors import MissingReport
+from .errors import LoudError, MissingReport
 
 __all__ = ["Counters", "MissingReport"]
 
@@ -40,9 +44,9 @@ __all__ = ["Counters", "MissingReport"]
 class Counters:
     """Per-step counters with an enable/require discipline.
 
-    `enable(name)` declares that a mechanism is on for this run. `require(name,
-    counter)` binds it to the counter that proves it ran. `check()` fails if any
-    enabled mechanism's counter stayed at zero.
+    `enable(name)` declares that a mechanism is on for this run and binds it to
+    the counter that proves it ran. `check()` fails if any enabled mechanism's
+    counter stayed at zero. A counter can prove only one mechanism.
     """
 
     counts: Counter[str] = field(default_factory=Counter)
@@ -58,9 +62,23 @@ class Counters:
         self.counts[key] += n
 
     def enable(self, mechanism: str, *, counter: str | None = None, why: str = "") -> None:
-        """Mark a mechanism as on; `counter` is the proof that it ran."""
+        """Mark a mechanism as on; `counter` is the proof that it ran.
+
+        `LoudError` if another mechanism already binds the same counter: one
+        counter cannot prove two mechanisms, since it stays non-zero when one
+        of them is absent. Re-enabling the same mechanism is idempotent.
+        """
+        bound = counter or mechanism
+        for other, taken in self.required.items():
+            if taken == bound and other != mechanism:
+                raise LoudError(
+                    f"counter {bound!r} already proves {other!r}, so it cannot also "
+                    f"prove {mechanism!r}",
+                    f"give {mechanism!r} its own counter (e.g. {mechanism}_fwd); a shared "
+                    f"counter stays non-zero when {mechanism!r} never runs",
+                )
         self.enabled.add(mechanism)
-        self.required[mechanism] = counter or mechanism
+        self.required[mechanism] = bound
         if why:
             self._why[mechanism] = why
 

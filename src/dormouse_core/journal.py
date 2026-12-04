@@ -82,16 +82,23 @@ class Journal:
 
 
 def _load(path: Path) -> list[dict[str, Any]]:
-    """Read a journal, refusing a corrupted line instead of skipping it."""
+    """Read a journal, tolerating a truncated last line and refusing any other damage.
+
+    A process killed mid-write leaves half a JSON line at the end of the file; that line
+    is a crash artifact, and refusing it means the run cannot resume from the checkpoint
+    that is perfectly intact. Damage anywhere else is a real corruption and still
+    raises.
+    """
     out: list[dict[str, Any]] = []
-    for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        if not line.strip():
-            continue
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    for index, line in enumerate(lines, start=1):
         try:
             out.append(json.loads(line))
         except json.JSONDecodeError as exc:
+            if index == len(lines):
+                break
             raise LoudError(
-                f"{path}: line {lineno}: corrupted journal ({exc.msg})",
+                f"{path}: line {index}: corrupted journal ({exc.msg})",
                 "a journal is append-only; restore the line or start a new run",
             ) from None
     return out

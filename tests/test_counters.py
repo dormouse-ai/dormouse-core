@@ -11,6 +11,7 @@ from __future__ import annotations
 import pytest
 
 from dormouse_core.counters import Counters, MissingReport
+from dormouse_core.errors import LoudError
 
 
 def test_a_counter_records_and_reports() -> None:
@@ -52,6 +53,35 @@ def test_negative_counts_are_refused() -> None:
     c = Counters()
     with pytest.raises(ValueError):
         c.count("x", -1)
+
+
+def test_two_mechanisms_cannot_share_one_counter() -> None:
+    """CSA and HCA both counted `csa_fwd`: neither could be caught going silent."""
+    c = Counters()
+    c.enable("csa", counter="csa_fwd")
+    with pytest.raises(LoudError) as e:
+        c.enable("hca", counter="csa_fwd")
+    assert "csa_fwd" in str(e.value)
+    assert "csa" in str(e.value) and "hca" in str(e.value)
+
+
+def test_each_mechanism_may_keep_its_own_counter() -> None:
+    """Distinct counters are the normal case: both mechanisms prove themselves."""
+    c = Counters()
+    c.enable("csa", counter="csa_fwd")
+    c.enable("hca", counter="hca_fwd")
+    c.count("csa_fwd")
+    c.count("hca_fwd")
+    c.check()
+
+
+def test_re_enabling_the_same_mechanism_is_not_a_second_binding() -> None:
+    """`_enable` runs on every forward; the same declaration must not refuse."""
+    c = Counters()
+    c.enable("csa", counter="csa_fwd")
+    c.enable("csa", counter="csa_fwd")
+    c.count("csa_fwd")
+    c.check()
 
 
 def test_zero_counts_are_not_printed() -> None:
