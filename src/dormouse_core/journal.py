@@ -23,7 +23,25 @@ from .errors import LoudError
 
 #: The events a run may write. A closed set, because an event nobody reads is a
 #: field nobody validates.
-KINDS = frozenset({"start", "step", "eval", "swap", "end", "alpha_clamped", "lowbit", "stop"})
+KINDS = frozenset(
+    {
+        "start",
+        "step",
+        "eval",
+        "swap",
+        "end",
+        "alpha_clamped",
+        "lowbit",
+        "stop",
+        #: The base-forgetting gate: one baseline at step 0, one measurement per check.
+        "gate",
+        "gate_base",
+        "lipschitz",
+        #: The first record of a journal segment written by a resume: it names the
+        #: segment that continues before it. Never written by `Journal.write`.
+        "resume",
+    }
+)
 
 
 @dataclass
@@ -88,12 +106,18 @@ def _load(path: Path) -> list[dict[str, Any]]:
     is a crash artifact, and refusing it means the run cannot resume from the checkpoint
     that is perfectly intact. Damage anywhere else is a real corruption and still
     raises.
+
+    A resume appends `{"kind": "resume", "step": N}` to the live file instead of
+    rewriting it (a concurrent append was lost when the file was replaced: 3191 of 4000
+    records). Records at or after `N` that precede the marker belong to the interrupted
+    attempt and the resumed run is about to write them again; they are dropped here.
+    Nothing after the marker is dropped, and the file itself is never replaced.
     """
     out: list[dict[str, Any]] = []
     lines = [line for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
     for index, line in enumerate(lines, start=1):
         try:
-            out.append(json.loads(line))
+            record = json.loads(line)
         except json.JSONDecodeError as exc:
             if index == len(lines):
                 break
@@ -101,4 +125,20 @@ def _load(path: Path) -> list[dict[str, Any]]:
                 f"{path}: line {index}: corrupted journal ({exc.msg})",
                 "a journal is append-only; restore the line or start a new run",
             ) from None
+        if not isinstance(record, dict):
+            out.append(record)
+            continue
+        if record.get("kind") == "resume" and isinstance(record.get("step"), int):
+            cutoff = record["step"]
+            out = [
+                item
+                for item in out
+                if not (
+                    isinstance(item, dict)
+                    and isinstance(item.get("step"), int)
+                    and item["step"] >= cutoff
+                )
+            ]
+            continue
+        out.append(record)
     return out
