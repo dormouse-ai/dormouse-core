@@ -23,7 +23,7 @@ from .errors import LoudError
 
 #: The events a run may write. A closed set, because an event nobody reads is a
 #: field nobody validates.
-KINDS = frozenset({"start", "step", "eval", "swap", "end"})
+KINDS = frozenset({"start", "step", "eval", "swap", "end", "alpha_clamped", "lowbit", "stop"})
 
 
 @dataclass
