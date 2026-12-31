@@ -24,6 +24,22 @@ def test_events_are_appended_and_read_back(tmp_path: Path) -> None:
     assert last is not None and last["step"] == 200 and last["loss"] == 1.8
 
 
+def test_buffered_lifetime_flushes_on_cadence_and_close(tmp_path: Path) -> None:
+    """`begin` buffers; the cadence, `flush()` and `close()` reach the file."""
+    path = tmp_path / "run.jsonl"
+    j = Journal.open(path).begin(flush_every=2)
+    j.write("start", config="c.toml")
+    assert Journal.open(path).records == []  # buffered, not yet flushed
+    j.write("step", step=1)  # second record: cadence flush
+    assert [r["kind"] for r in Journal.open(path).records] == ["start", "step"]
+    j.write("step", step=2)
+    j.flush()
+    assert len(Journal.open(path).records) == 3
+    j.close()
+    j.write("step", step=3)  # legacy per-record path, as before begin existed
+    assert [r.get("step") for r in Journal.open(path).records] == [None, 1, 2, 3]
+
+
 def test_unknown_event_is_refused_with_the_known_set() -> None:
     import tempfile
 

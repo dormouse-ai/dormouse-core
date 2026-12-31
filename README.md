@@ -4,9 +4,8 @@
 
 <p align="center">
   <a href="https://github.com/dormouse-ai/dormouse-core/actions/workflows/ci.yml"><img alt="ci" src="https://img.shields.io/github/actions/workflow/status/dormouse-ai/dormouse-core/ci.yml?branch=master&label=ci"></a>
-  <a href="https://pypi.org/project/dormouse-core/"><img alt="pypi" src="https://img.shields.io/pypi/v/dormouse-core?label=pypi"></a>
-  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-MIT-blue"></a>
-  <img alt="python" src="https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14-2f6fd0">
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
+  <img alt="python" src="https://img.shields.io/badge/python-3.12%20%7C%203.13%20%7C%203.14%20%7C%203.15-2f6fd0">
 </p>
 
 **The discipline layer.** No dependencies beyond the standard library.
@@ -91,7 +90,7 @@ python -m venv .venv && .venv/bin/pip install -e '.[dev]'
 .venv/bin/ruff check . && .venv/bin/mypy src
 ```
 
-CI runs the same commands on Python 3.12, 3.13 and 3.14, checks that the public
+CI runs the same commands on Python 3.12 through 3.15, checks that the public
 API has not changed without a version bump (`api.txt`), builds a wheel, and audits
 it for known vulnerabilities.
 
@@ -109,7 +108,7 @@ it for known vulnerabilities.
 
 ## License
 
-MIT.
+Apache-2.0. See `LICENSE` and `NOTICE`.
 
 ---
 
@@ -159,4 +158,4 @@ python -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
 ## Лицензия
 
-MIT.
+Apache-2.0. См. `LICENSE` и `NOTICE`.

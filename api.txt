@@ -8,7 +8,7 @@ errors.DormouseError(what: 'str', escape: 'str | None' = None) -> 'None'
 errors.LoudError(what: 'str', escape: 'str | None' = None) -> 'None'
 errors.Message(what: 'str', escape: 'str | None' = None, fatal: 'bool' = True) -> None
 errors.MissingReport(names: 'list[str]') -> 'None'
-journal.Journal(path: 'Path', records: 'list[dict[str, Any]]' = <factory>) -> None
+journal.Journal(path: 'Path', records: 'list[dict[str, Any]]' = <factory>, _fh: 'IO[str] | None' = None, _flush_every: 'int' = 0, _since_flush: 'int' = 0) -> None
 order.topo_order(comps: 'Iterable[Component]') -> 'list[Component]'
 plan.Phase(name: 'str', seconds: 'float', note: 'str' = '') -> None
 plan.Plan(phases: 'list[Phase]' = <factory>, warnings: 'list[str]' = <factory>) -> None
